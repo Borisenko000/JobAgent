@@ -13,9 +13,11 @@ import java.time.LocalDate;
 /**
  * Application layer: маршрутизация нажатий inline-кнопок.
  *
- * Для большинства кнопок: вызывает сервис → возвращает CallbackResult.edit().
- * Для кнопки «Выгрузка»: создаёт ZIP через ZipBuilder → возвращает CallbackResult.withDocument().
- * TelegramBot видит document и делегирует отправку файла в BackupSender.
+ * Возвращает BotReply — TelegramBot сам решает как отправить ответ.
+ * chatId намеренно отсутствует в BotReply: TelegramBot всегда знает его из входящего Update.
+ *
+ * BotReply.Edit         — отредактировать сообщение (большинство кнопок)
+ * BotReply.WithDocument — отправить ZIP + отредактировать меню (кнопка «Выгрузка»)
  */
 @Component
 public class CallbackHandler {
@@ -33,36 +35,37 @@ public class CallbackHandler {
         this.menuBuilder = menuBuilder;
     }
 
-    public CallbackResult handle(CallbackQuery query) {
+    public BotReply handle(CallbackQuery query) {
         Message message = query.getMessage();
-        long chatId = message.getChatId();
         int messageId = message.getMessageId();
         String data = query.getData();
 
         return switch (data) {
             case CallbackData.TEMP ->
-                    edit(chatId, messageId, contextService.readTemporary(), menuBuilder.backMenu());
+                    edit(messageId, contextService.readTemporary(), menuBuilder.backMenu());
             case CallbackData.PERM ->
-                    edit(chatId, messageId, contextService.readPermanent(), menuBuilder.backMenu());
+                    edit(messageId, contextService.readPermanent(), menuBuilder.backMenu());
             case CallbackData.TRASH ->
-                    edit(chatId, messageId, trashContent(), menuBuilder.trashMenu());
+                    edit(messageId, trashContent(), menuBuilder.trashMenu());
             case CallbackData.TRASH_CLEAR ->
-                    edit(chatId, messageId, "Удалить всё из корзины?", menuBuilder.trashConfirmMenu());
+                    edit(messageId, "Удалить всё из корзины?", menuBuilder.trashConfirmMenu());
             case CallbackData.TRASH_CONFIRM -> {
                 trashService.clearTrash();
-                yield edit(chatId, messageId, "✅ Корзина очищена.", menuBuilder.contextSubMenu());
+                yield edit(messageId, "✅ Корзина очищена.", menuBuilder.contextSubMenu());  // возврат в меню контекста
             }
             case CallbackData.EXPORT -> {
                 byte[] zip = zipBuilder.createZip();
                 String filename = "backup_" + LocalDate.now() + ".zip";
-                yield CallbackResult.withDocument(chatId, messageId,
-                        "📦 Резервная копия отправлена.", menuBuilder.contextSubMenu(),
-                        new DocumentAttachment(zip, filename));
+                yield new BotReply.WithDocument(
+                        new DocumentAttachment(zip, filename),
+                        messageId,
+                        "📦 Резервная копия отправлена.",
+                        menuBuilder.contextSubMenu());
             }
             case CallbackData.CONTEXT, CallbackData.TRASH_CANCEL ->
-                    edit(chatId, messageId, "Управление контекстом:", menuBuilder.contextSubMenu());
+                    edit(messageId, MenuBuilder.CONTEXT_MENU_TEXT, menuBuilder.contextSubMenu());
             default ->
-                    edit(chatId, messageId, "Неизвестная команда.", menuBuilder.contextSubMenu());
+                    edit(messageId, "Неизвестная команда.", menuBuilder.contextSubMenu());
         };
     }
 
@@ -71,8 +74,7 @@ public class CallbackHandler {
         return content.isBlank() ? "🗑 Корзина пуста." : content;
     }
 
-    private CallbackResult edit(long chatId, int messageId,
-                                String text, InlineKeyboardMarkup keyboard) {
-        return CallbackResult.edit(chatId, messageId, text, keyboard);
+    private BotReply.Edit edit(int messageId, String text, InlineKeyboardMarkup keyboard) {
+        return new BotReply.Edit(messageId, text, keyboard);
     }
 }

@@ -2,6 +2,8 @@ package job.agent.handler;
 
 import org.springframework.stereotype.Component;
 
+import java.util.regex.Pattern;
+
 /**
  * Определяет намерение пользователя по тексту сообщения.
  *
@@ -10,9 +12,22 @@ import org.springframework.stereotype.Component;
  *
  * CommandHandler спрашивает TriggerMatcher «что хочет пользователь»
  * и сам решает что делать дальше.
+ *
+ * Паттерны используют:
+ *   (?<![а-яё]) — нет кириллицы перед словом (граница слова для UTF-8)
+ *   (?!у)        — исключаем «задачу» (винительный падеж = разговорная речь, не команда)
+ *   (?!е)        — исключаем «контакте» (предложный падеж = «в контакте с кем-то»)
  */
 @Component
 public class TriggerMatcher {
+
+    // "задачи/задач/задачах" — да; "задачу" (вин. пад. = разговор) — нет
+    private static final Pattern TASKS_PATTERN =
+            Pattern.compile("(?<![а-яё])задач(?!у)");
+
+    // "контакт/контакты" — да; "контакте" (предл. пад. = «в контакте с кем-то») — нет
+    private static final Pattern CONTACTS_PATTERN =
+            Pattern.compile("(?<![а-яё])контакт(?!е)");
 
     public boolean isContext(String lower) {
         return lower.equals("/context") || lower.equals("📁 контекст");
@@ -24,11 +39,11 @@ public class TriggerMatcher {
     }
 
     public boolean isContacts(String lower) {
-        return lower.contains("контакт") || lower.strip().equals("/contacts");
+        return CONTACTS_PATTERN.matcher(lower).find() || lower.strip().equals("/contacts");
     }
 
     public boolean isTasks(String lower) {
-        return lower.contains("задач") || lower.strip().equals("/tasks");
+        return TASKS_PATTERN.matcher(lower).find() || lower.strip().equals("/tasks");
     }
 
     public boolean isTemporary(String lower) {

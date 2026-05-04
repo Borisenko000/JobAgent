@@ -1,12 +1,11 @@
 package job.agent.bot;
 
 import job.agent.config.BotConfig;
-import job.agent.handler.BotResponse;
+import job.agent.handler.BotReply;
 import job.agent.handler.CallbackHandler;
-import job.agent.handler.CallbackResult;
 import job.agent.handler.CommandHandler;
 import job.agent.handler.MenuBuilder;
-import job.agent.ai.VoiceTranscriber;
+import job.agent.handler.VoiceMessageHandler;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.telegram.telegrambots.meta.api.methods.GetFile;
@@ -25,7 +24,7 @@ class TelegramBotTest {
     private ChatIdFilter filter;
     private CommandHandler commandHandler;
     private CallbackHandler callbackHandler;
-    private VoiceTranscriber transcriber;
+    private VoiceMessageHandler voiceMessageHandler;
     private TelegramBot bot;
 
     @BeforeEach
@@ -34,15 +33,15 @@ class TelegramBotTest {
         filter = mock(ChatIdFilter.class);
         commandHandler = mock(CommandHandler.class);
         callbackHandler = mock(CallbackHandler.class);
-        transcriber = mock(VoiceTranscriber.class);
+        voiceMessageHandler = mock(VoiceMessageHandler.class);
 
         when(config.getToken()).thenReturn("dummy-token");
         when(config.getUsername()).thenReturn("dummy_bot");
         when(filter.isAllowed(any())).thenReturn(true);
-        when(commandHandler.handle(any())).thenReturn(BotResponse.of("ответ"));
+        when(commandHandler.handle(any())).thenReturn(new BotReply.Text("ответ"));
 
         bot = spy(new TelegramBot(config, filter, commandHandler, callbackHandler,
-                mock(MenuBuilder.class), transcriber, mock(BackupSender.class)));
+                voiceMessageHandler, mock(MenuBuilder.class), mock(BackupSender.class)));
         doReturn(mock(Message.class)).when(bot).execute(any(SendMessage.class));
     }
 
@@ -57,7 +56,7 @@ class TelegramBotTest {
 
     @Test
     void commandHandlerResponseIsSentToChat() throws TelegramApiException {
-        when(commandHandler.handle(any())).thenReturn(BotResponse.of("ответ агента"));
+        when(commandHandler.handle(any())).thenReturn(new BotReply.Text("ответ агента"));
 
         bot.onUpdateReceived(textUpdate(123L, "вопрос"));
 
@@ -77,7 +76,7 @@ class TelegramBotTest {
 
     @Test
     void contextTriggerSendsMessageWithInlineKeyboard() throws TelegramApiException {
-        when(commandHandler.handle(any())).thenReturn(BotResponse.contextMenu());
+        when(commandHandler.handle(any())).thenReturn(new BotReply.ContextMenu());
 
         bot.onUpdateReceived(textUpdate(1L, "📁 Контекст"));
 
@@ -89,7 +88,7 @@ class TelegramBotTest {
 
     @Test
     void callbackQueryIsRoutedToCallbackHandler() throws TelegramApiException {
-        when(callbackHandler.handle(any())).thenReturn(CallbackResult.edit(1L, 5, "текст", null));
+        when(callbackHandler.handle(any())).thenReturn(new BotReply.Edit(5, "текст", null));
         doReturn(null).when(bot).execute(any(EditMessageText.class));
 
         bot.onUpdateReceived(callbackUpdate(1L, 5, "ctx:temp"));
@@ -116,12 +115,12 @@ class TelegramBotTest {
 
         byte[] audioBytes = {1, 2, 3};
         doReturn(new ByteArrayInputStream(audioBytes)).when(bot).downloadFileAsStream(tgFile);
-        when(transcriber.transcribe(audioBytes)).thenReturn("привет агент");
+        when(voiceMessageHandler.handle(audioBytes)).thenReturn(new BotReply.Text("привет агент"));
 
         bot.onUpdateReceived(voiceUpdate(123L, "file-id-abc"));
 
-        verify(transcriber).transcribe(audioBytes);
-        verify(commandHandler).handle("привет агент");
+        verify(voiceMessageHandler).handle(audioBytes);
+        verify(bot).execute(any(SendMessage.class));
     }
 
     @Test
@@ -130,7 +129,7 @@ class TelegramBotTest {
 
         bot.onUpdateReceived(voiceUpdate(999L, "file-id-abc"));
 
-        verifyNoInteractions(transcriber, commandHandler);
+        verifyNoInteractions(voiceMessageHandler, commandHandler);
     }
 
     // --- Вспомогательные методы ---

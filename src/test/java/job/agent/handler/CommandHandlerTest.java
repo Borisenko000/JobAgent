@@ -39,10 +39,9 @@ class CommandHandlerTest {
     void routesRegularTextToAgent() {
         when(jobAgent.chat("привет")).thenReturn("ответ агента");
 
-        BotResponse response = handler.handle("привет");
+        BotReply reply = handler.handle("привет");
 
-        assertThat(response.text()).isEqualTo("ответ агента");
-        assertThat(response.openContextMenu()).isFalse();
+        assertThat(reply).isEqualTo(new BotReply.Text("ответ агента"));
         verifyNoInteractions(standupService, contactService, taskService, contextService, trashService);
     }
 
@@ -57,10 +56,10 @@ class CommandHandlerTest {
     }
 
     @Test
-    void contextTriggerReturnsContextMenuResponse() {
-        BotResponse response = handler.handle("📁 Контекст");
+    void contextTriggerReturnsContextMenuReply() {
+        BotReply reply = handler.handle("📁 Контекст");
 
-        assertThat(response.openContextMenu()).isTrue();
+        assertThat(reply).isInstanceOf(BotReply.ContextMenu.class);
         verifyNoInteractions(jobAgent, standupService);
     }
 
@@ -69,9 +68,9 @@ class CommandHandlerTest {
         when(standupService.buildPrompt()).thenReturn("промпт для планёрки");
         when(jobAgent.chat("промпт для планёрки")).thenReturn("планёрка ответ");
 
-        BotResponse response = handler.handle("хочу планёрку сейчас");
+        BotReply reply = handler.handle("хочу планёрку сейчас");
 
-        assertThat(response.text()).isEqualTo("планёрка ответ");
+        assertThat(reply).isEqualTo(new BotReply.Text("планёрка ответ"));
         verify(standupService).buildPrompt();
         verify(jobAgent).chat("промпт для планёрки");
     }
@@ -80,9 +79,9 @@ class CommandHandlerTest {
     void contactsKeywordRoutesToContactService() {
         when(contactService.listContacts()).thenReturn("список контактов");
 
-        BotResponse response = handler.handle("покажи контакты");
+        BotReply reply = handler.handle("покажи контакты");
 
-        assertThat(response.text()).isEqualTo("список контактов");
+        assertThat(reply).isEqualTo(new BotReply.Text("список контактов"));
         verifyNoInteractions(jobAgent, standupService);
     }
 
@@ -90,9 +89,9 @@ class CommandHandlerTest {
     void tasksKeywordRoutesToTaskService() {
         when(taskService.listActiveTasks()).thenReturn("список задач");
 
-        BotResponse response = handler.handle("мои задачи");
+        BotReply reply = handler.handle("мои задачи");
 
-        assertThat(response.text()).isEqualTo("список задач");
+        assertThat(reply).isEqualTo(new BotReply.Text("список задач"));
         verifyNoInteractions(jobAgent, standupService);
     }
 
@@ -100,9 +99,9 @@ class CommandHandlerTest {
     void temporaryKeywordRoutesToContextService() {
         when(contextService.readTemporary()).thenReturn("временный контент");
 
-        BotResponse response = handler.handle("временный контекст");
+        BotReply reply = handler.handle("временный контекст");
 
-        assertThat(response.text()).isEqualTo("временный контент");
+        assertThat(reply).isEqualTo(new BotReply.Text("временный контент"));
         verifyNoInteractions(jobAgent, standupService);
     }
 
@@ -110,9 +109,9 @@ class CommandHandlerTest {
     void permanentKeywordRoutesToContextService() {
         when(contextService.readPermanent()).thenReturn("бессрочный контент");
 
-        BotResponse response = handler.handle("бессрочный контекст");
+        BotReply reply = handler.handle("бессрочный контекст");
 
-        assertThat(response.text()).isEqualTo("бессрочный контент");
+        assertThat(reply).isEqualTo(new BotReply.Text("бессрочный контент"));
         verifyNoInteractions(jobAgent, standupService);
     }
 
@@ -120,9 +119,9 @@ class CommandHandlerTest {
     void trashKeywordRoutesToTrashService() {
         when(trashService.readTrash()).thenReturn("содержимое корзины");
 
-        BotResponse response = handler.handle("что в корзине");
+        BotReply reply = handler.handle("что в корзине");
 
-        assertThat(response.text()).isEqualTo("содержимое корзины");
+        assertThat(reply).isEqualTo(new BotReply.Text("содержимое корзины"));
         verifyNoInteractions(jobAgent, standupService);
     }
 }

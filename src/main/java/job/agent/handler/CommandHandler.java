@@ -12,7 +12,7 @@ import org.springframework.stereotype.Component;
  * Application layer: маршрутизация текстовых команд.
  *
  * Спрашивает TriggerMatcher что хочет пользователь,
- * затем вызывает нужный сервис и возвращает BotResponse.
+ * затем вызывает нужный сервис и возвращает BotReply.
  *
  * Знает про: сервисы (domain layer), TriggerMatcher (handler layer).
  * Не знает про: Telegram API, ключевые слова, регулярные выражения.
@@ -41,18 +41,18 @@ public class CommandHandler {
         this.triggers = triggers;
     }
 
-    public BotResponse handle(String text) {
-        if (text == null) return BotResponse.of(agent.chat(null));
+    public BotReply handle(String text) {
+        if (text == null) return new BotReply.Text(agent.chat(null));
         String lower = text.toLowerCase();
 
-        if (triggers.isContext(lower))   return BotResponse.contextMenu();
-        if (triggers.isStandup(lower))   return BotResponse.of(agent.chat(standupService.buildPrompt()));
-        if (triggers.isContacts(lower))  return BotResponse.of(contactService.listContacts());
-        if (triggers.isTasks(lower))     return BotResponse.of(taskService.listActiveTasks());
-        if (triggers.isTemporary(lower)) return BotResponse.of(contextService.readTemporary());
-        if (triggers.isPermanent(lower)) return BotResponse.of(contextService.readPermanent());
-        if (triggers.isTrash(lower))     return BotResponse.of(trashService.readTrash());
+        if (triggers.isContext(lower))   return new BotReply.ContextMenu();
+        if (triggers.isStandup(lower))   return new BotReply.Text(agent.chat(standupService.buildPrompt()));
+        if (triggers.isContacts(lower))  return new BotReply.Text(contactService.listContacts());
+        if (triggers.isTasks(lower))     return new BotReply.Text(taskService.listActiveTasks());
+        if (triggers.isTemporary(lower)) return new BotReply.Text(contextService.readTemporary());
+        if (triggers.isPermanent(lower)) return new BotReply.Text(contextService.readPermanent());
+        if (triggers.isTrash(lower))     return new BotReply.Text(trashService.readTrash());
 
-        return BotResponse.of(agent.chat(text));
+        return new BotReply.Text(agent.chat(text));
     }
 }

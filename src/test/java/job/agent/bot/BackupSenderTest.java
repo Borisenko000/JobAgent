@@ -6,6 +6,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
 import org.mockito.ArgumentCaptor;
+import org.mockito.InOrder;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.telegram.telegrambots.meta.api.methods.send.SendDocument;
@@ -52,9 +53,12 @@ class BackupSenderTest {
 
         backupSender.sendAndRecord(123456789L, new byte[]{1, 2, 3}, "backup.zip");
 
-        ArgumentCaptor<DeleteMessage> captor = ArgumentCaptor.forClass(DeleteMessage.class);
-        verify(telegramBot).execute(captor.capture());  // именно DeleteMessage — тип зафиксирован captor'ом
-        assertThat(captor.getValue().getMessageId()).isEqualTo(777);
+        // Верифицируем: сначала DELETE (generic overload), потом SEND (SendDocument overload)
+        InOrder order = inOrder(telegramBot);
+        ArgumentCaptor<DeleteMessage> deleteCaptor = ArgumentCaptor.forClass(DeleteMessage.class);
+        order.verify(telegramBot).execute(deleteCaptor.capture()); // DeleteMessage → execute(BotApiMethod<T>)
+        order.verify(telegramBot).execute(any(SendDocument.class)); // SendDocument → execute(SendDocument)
+        assertThat(deleteCaptor.getValue().getMessageId()).isEqualTo(777);
     }
 
     @Test

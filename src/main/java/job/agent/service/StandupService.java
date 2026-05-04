@@ -49,6 +49,8 @@ public class StandupService {
         try {
             return new MarkdownReader(file).readAll();
         } catch (IOException e) {
+            // role_profile.md необязателен: пользователь создаёт его вручную один раз.
+            // Если файл отсутствует или нечитаем — планёрка работает без профиля роли.
             return "";
         }
     }

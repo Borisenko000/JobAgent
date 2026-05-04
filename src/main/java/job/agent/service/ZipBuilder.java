@@ -45,6 +45,9 @@ public class ZipBuilder {
     private void addDb(ZipOutputStream zip) throws IOException {
         Path dbFile = dataDir.resolve("jobagent.db");
         if (Files.exists(dbFile)) {
+            // Копируем live-файл БД. Для личного бота с низкой нагрузкой это безопасно:
+            // TrashRotationService отрабатывает в 03:00, бэкап в 03:01 (см. cron-настройки).
+            // При высокой нагрузке используйте SQLite BACKUP API (VACUUM INTO 'file').
             zip.putNextEntry(new ZipEntry("db/jobagent.db"));
             Files.copy(dbFile, zip);
             zip.closeEntry();

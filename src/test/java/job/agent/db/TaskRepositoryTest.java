@@ -5,6 +5,7 @@ import job.agent.db.entity.Task;
 import job.agent.db.entity.TaskStatus;
 import job.agent.db.repository.TaskRepository;
 import job.agent.ai.VoiceTranscriber;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -24,6 +25,11 @@ class TaskRepositoryTest {
     @MockBean VoiceTranscriber voiceTranscriber;
 
     @Autowired TaskRepository taskRepository;
+
+    @BeforeEach
+    void cleanUp() {
+        taskRepository.deleteAll();
+    }
 
     @Test
     void savesAndFindsTaskById() {

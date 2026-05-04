@@ -42,8 +42,8 @@ public class BackupSender {
         this.scheduledChatId = scheduledChatId;
     }
 
-    /** Ежедневный автоматический бэкап в 3:00 */
-    @Scheduled(cron = "0 0 3 * * *")
+    /** Ежедневный автоматический бэкап в 03:01 (после ротации корзины в 03:00) */
+    @Scheduled(cron = "0 1 3 * * *")
     public void scheduledBackup() {
         byte[] zip = zipBuilder.createZip();
         String filename = "backup_" + LocalDate.now() + ".zip";

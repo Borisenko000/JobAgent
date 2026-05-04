@@ -1,12 +1,11 @@
 package job.agent.bot;
 
-import job.agent.ai.VoiceTranscriber;
 import job.agent.config.BotConfig;
-import job.agent.handler.BotResponse;
+import job.agent.handler.BotReply;
 import job.agent.handler.CallbackHandler;
-import job.agent.handler.CallbackResult;
 import job.agent.handler.CommandHandler;
 import job.agent.handler.MenuBuilder;
+import job.agent.handler.VoiceMessageHandler;
 import org.springframework.stereotype.Component;
 import org.telegram.telegrambots.bots.TelegramLongPollingBot;
 import org.telegram.telegrambots.meta.api.methods.GetFile;
@@ -15,14 +14,19 @@ import org.telegram.telegrambots.meta.api.methods.updatingmessages.EditMessageTe
 import org.telegram.telegrambots.meta.api.objects.File;
 import org.telegram.telegrambots.meta.api.objects.Message;
 import org.telegram.telegrambots.meta.api.objects.Update;
-import org.telegram.telegrambots.meta.api.objects.replykeyboard.InlineKeyboardMarkup;
 import org.telegram.telegrambots.meta.exceptions.TelegramApiException;
 
+import java.io.IOException;
 import java.io.InputStream;
 
 /**
  * Telegram I/O слой. Единственная ответственность: получить update → отдать в handler → отправить ответ.
- * Не содержит бизнес-логики. Не знает про команды, ключевые слова или содержимое меню.
+ *
+ * Все handlers возвращают BotReply — унифицированный формат ответа.
+ * send(chatId, reply) — единственная точка отправки: switch по sealed BotReply гарантирует
+ * exhaustiveness на уровне компилятора — добавить вариант без обработки не получится.
+ *
+ * Голосовой путь: бот скачивает байты (Telegram API) → VoiceMessageHandler транскрибирует и маршрутизирует.
  */
 @Component
 public class TelegramBot extends TelegramLongPollingBot {
@@ -31,21 +35,21 @@ public class TelegramBot extends TelegramLongPollingBot {
     private final ChatIdFilter chatIdFilter;
     private final CommandHandler commandHandler;
     private final CallbackHandler callbackHandler;
+    private final VoiceMessageHandler voiceMessageHandler;
     private final MenuBuilder menuBuilder;
-    private final VoiceTranscriber voiceTranscriber;
     private final BackupSender backupSender;
 
     public TelegramBot(BotConfig config, ChatIdFilter chatIdFilter,
                        CommandHandler commandHandler, CallbackHandler callbackHandler,
-                       MenuBuilder menuBuilder, VoiceTranscriber voiceTranscriber,
+                       VoiceMessageHandler voiceMessageHandler, MenuBuilder menuBuilder,
                        BackupSender backupSender) {
         super(config.getToken());
         this.config = config;
         this.chatIdFilter = chatIdFilter;
         this.commandHandler = commandHandler;
         this.callbackHandler = callbackHandler;
+        this.voiceMessageHandler = voiceMessageHandler;
         this.menuBuilder = menuBuilder;
-        this.voiceTranscriber = voiceTranscriber;
         this.backupSender = backupSender;
     }
 
@@ -59,72 +63,75 @@ public class TelegramBot extends TelegramLongPollingBot {
         if (!chatIdFilter.isAllowed(update)) return;
 
         if (update.hasCallbackQuery()) {
-            CallbackResult result = callbackHandler.handle(update.getCallbackQuery());
-            result.document().ifPresent(doc ->
-                    backupSender.sendAndRecord(result.chatId(), doc.bytes(), doc.filename()));
-            editMessage(result.chatId(), result.messageId(), result.text(), result.keyboard());
+            long chatId = update.getCallbackQuery().getMessage().getChatId();
+            BotReply reply = callbackHandler.handle(update.getCallbackQuery());
+            send(chatId, reply);
             return;
         }
 
         Message message = update.getMessage();
+        if (message == null) return;                           // edited_message, channel_post и т.д.
         if (!message.hasText() && !message.hasVoice()) return;
 
-        String text = message.hasVoice()
-                ? transcribeVoice(message.getVoice().getFileId())
-                : message.getText();
-
-        BotResponse response = commandHandler.handle(text);
-        sendResponse(message.getChatId(), response);
+        long chatId = message.getChatId();
+        BotReply reply = message.hasVoice()
+                ? voiceMessageHandler.handle(downloadVoiceBytes(message.getVoice().getFileId()))
+                : commandHandler.handle(message.getText());
+        send(chatId, reply);
     }
 
-    // --- Отправка ---
+    // --- Единая точка отправки ---
+    // switch по sealed BotReply: компилятор гарантирует, что новый вариант не будет молча проигнорирован.
 
-    private void sendResponse(long chatId, BotResponse response) {
-        if (response.openContextMenu()) {
-            sendMessage(SendMessage.builder()
-                    .chatId(chatId)
-                    .text(response.text())
-                    .replyMarkup(menuBuilder.contextSubMenu())
-                    .build());
-        } else {
-            sendMessage(SendMessage.builder()
-                    .chatId(chatId)
-                    .text(response.text())
-                    .replyMarkup(menuBuilder.persistentKeyboard())
-                    .build());
-        }
-    }
-
-    private void editMessage(long chatId, int messageId, String text, InlineKeyboardMarkup keyboard) {
+    private void send(long chatId, BotReply reply) {
         try {
-            execute(EditMessageText.builder()
-                    .chatId(chatId)
-                    .messageId(messageId)
-                    .text(text)
-                    .replyMarkup(keyboard)
-                    .build());
+            switch (reply) {
+                case BotReply.Text t ->
+                        execute(SendMessage.builder()
+                                .chatId(chatId)
+                                .text(t.text())
+                                .replyMarkup(menuBuilder.persistentKeyboard())
+                                .build());
+
+                case BotReply.ContextMenu ignored ->
+                        execute(SendMessage.builder()
+                                .chatId(chatId)
+                                .text(MenuBuilder.CONTEXT_MENU_TEXT)
+                                .replyMarkup(menuBuilder.contextSubMenu())
+                                .build());
+
+                case BotReply.Edit edit ->
+                        execute(EditMessageText.builder()
+                                .chatId(chatId)
+                                .messageId(edit.messageId())
+                                .text(edit.text())
+                                .replyMarkup(edit.keyboard())
+                                .build());
+
+                case BotReply.WithDocument doc -> {
+                    backupSender.sendAndRecord(chatId, doc.document().bytes(), doc.document().filename());
+                    execute(EditMessageText.builder()
+                            .chatId(chatId)
+                            .messageId(doc.messageId())
+                            .text(doc.text())
+                            .replyMarkup(doc.keyboard())
+                            .build());
+                }
+            }
         } catch (TelegramApiException e) {
-            throw new RuntimeException("Не удалось обновить сообщение", e);
+            throw new RuntimeException("Не удалось отправить ответ", e);
         }
     }
 
-    private void sendMessage(SendMessage message) {
-        try {
-            execute(message);
-        } catch (TelegramApiException e) {
-            throw new RuntimeException("Не удалось отправить сообщение", e);
-        }
-    }
+    // --- Telegram API: скачать голосовой файл (остаётся в bot/ — это Telegram I/O) ---
 
-    // --- Голос ---
-
-    private String transcribeVoice(String fileId) {
+    private byte[] downloadVoiceBytes(String fileId) {
         try {
             File tgFile = execute(new GetFile(fileId));
             InputStream stream = downloadFileAsStream(tgFile);
-            return voiceTranscriber.transcribe(stream.readAllBytes());
-        } catch (Exception e) {
-            throw new RuntimeException("Не удалось транскрибировать голосовое сообщение", e);
+            return stream.readAllBytes();
+        } catch (TelegramApiException | IOException e) {
+            throw new RuntimeException("Не удалось загрузить голосовое сообщение", e);
         }
     }
 }

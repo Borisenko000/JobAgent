@@ -1,5 +1,6 @@
 package job.agent.handler;
 
+import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
 
@@ -61,5 +62,19 @@ class TriggerMatcherTest {
         assertThat(matcher.isTemporary(text)).isFalse();
         assertThat(matcher.isPermanent(text)).isFalse();
         assertThat(matcher.isTrash(text)).isFalse();
+    }
+
+    @Test
+    void tasksTriggerIgnoresAccusativeSingular() {
+        // «задачу» (винительный падеж) — разговорная речь, не команда просмотра задач
+        assertThat(matcher.isTasks("переформулируй задачу для алексея")).isFalse();
+        assertThat(matcher.isTasks("помни про задачу")).isFalse();
+    }
+
+    @Test
+    void contactsTriggerIgnoresPrepositionalCase() {
+        // «контакте» (предложный падеж) — «в контакте с кем-то», не команда просмотра контактов
+        assertThat(matcher.isContacts("в контакте с заказчиком")).isFalse();
+        assertThat(matcher.isContacts("поддерживаю контакте")).isFalse();
     }
 }

@@ -1,6 +1,7 @@
 spring:
   datasource:
-    url: jdbc:sqlite:./target/test-jobagent.db
+    # ${java.io.tmpdir} — системный каталог для temp-файлов; изолирует параллельные запуски на CI
+    url: jdbc:sqlite:${java.io.tmpdir}/jobagent-test.db
   jpa:
     hibernate:
       ddl-auto: none
@@ -18,4 +19,4 @@ bot:
   allowed-chat-id: "123456789"
 
 OPENAI_API_KEY: test-key
-DATA_DIR: ./target/test-data
+DATA_DIR: ${java.io.tmpdir}/jobagent-test-data

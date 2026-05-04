@@ -35,18 +35,19 @@ class CallbackHandlerTest {
     void tempCallbackShowsTemporaryContent() {
         when(contextService.readTemporary()).thenReturn("временный контекст");
 
-        CallbackResult result = handler.handle(query(42L, 7, CallbackData.TEMP));
+        BotReply reply = handler.handle(query(42L, 7, CallbackData.TEMP));
 
-        assertThat(result.text()).isEqualTo("временный контекст");
+        assertThat(reply).isInstanceOf(BotReply.Edit.class);
+        assertThat(((BotReply.Edit) reply).text()).isEqualTo("временный контекст");
     }
 
     @Test
     void permCallbackShowsPermanentContent() {
         when(contextService.readPermanent()).thenReturn("постоянный контекст");
 
-        CallbackResult result = handler.handle(query(42L, 7, CallbackData.PERM));
+        BotReply reply = handler.handle(query(42L, 7, CallbackData.PERM));
 
-        assertThat(result.text()).isEqualTo("постоянный контекст");
+        assertThat(((BotReply.Edit) reply).text()).isEqualTo("постоянный контекст");
     }
 
     @Test
@@ -55,19 +56,19 @@ class CallbackHandlerTest {
         InlineKeyboardMarkup menu = mock(InlineKeyboardMarkup.class);
         when(menuBuilder.trashMenu()).thenReturn(menu);
 
-        CallbackResult result = handler.handle(query(42L, 7, CallbackData.TRASH));
+        BotReply reply = handler.handle(query(42L, 7, CallbackData.TRASH));
 
-        assertThat(result.text()).isEqualTo("содержимое корзины");
-        assertThat(result.keyboard()).isSameAs(menu);
+        assertThat(((BotReply.Edit) reply).text()).isEqualTo("содержимое корзины");
+        assertThat(((BotReply.Edit) reply).keyboard()).isSameAs(menu);
     }
 
     @Test
     void trashCallbackShowsEmptyMessageWhenTrashIsBlank() {
         when(trashService.readTrash()).thenReturn("");
 
-        CallbackResult result = handler.handle(query(42L, 7, CallbackData.TRASH));
+        BotReply reply = handler.handle(query(42L, 7, CallbackData.TRASH));
 
-        assertThat(result.text()).isEqualTo("🗑 Корзина пуста.");
+        assertThat(((BotReply.Edit) reply).text()).isEqualTo("🗑 Корзина пуста.");
     }
 
     @Test
@@ -75,9 +76,9 @@ class CallbackHandlerTest {
         InlineKeyboardMarkup menu = mock(InlineKeyboardMarkup.class);
         when(menuBuilder.trashConfirmMenu()).thenReturn(menu);
 
-        CallbackResult result = handler.handle(query(42L, 7, CallbackData.TRASH_CLEAR));
+        BotReply reply = handler.handle(query(42L, 7, CallbackData.TRASH_CLEAR));
 
-        assertThat(result.keyboard()).isSameAs(menu);
+        assertThat(((BotReply.Edit) reply).keyboard()).isSameAs(menu);
     }
 
     @Test
@@ -93,10 +94,10 @@ class CallbackHandlerTest {
         byte[] zip = {1, 2, 3};
         when(zipBuilder.createZip()).thenReturn(zip);
 
-        CallbackResult result = handler.handle(query(42L, 7, CallbackData.EXPORT));
+        BotReply reply = handler.handle(query(42L, 7, CallbackData.EXPORT));
 
-        assertThat(result.document()).isPresent();
-        assertThat(result.document().get().bytes()).isEqualTo(zip);
+        assertThat(reply).isInstanceOf(BotReply.WithDocument.class);
+        assertThat(((BotReply.WithDocument) reply).document().bytes()).isEqualTo(zip);
         verify(menuBuilder).contextSubMenu();
     }
 
@@ -116,13 +117,13 @@ class CallbackHandlerTest {
     }
 
     @Test
-    void resultTargetsCorrectChatAndMessage() {
+    void resultTargetsCorrectMessage() {
         when(contextService.readTemporary()).thenReturn("x");
 
-        CallbackResult result = handler.handle(query(99L, 13, CallbackData.TEMP));
+        BotReply reply = handler.handle(query(99L, 13, CallbackData.TEMP));
 
-        assertThat(result.chatId()).isEqualTo(99L);
-        assertThat(result.messageId()).isEqualTo(13);
+        // chatId больше не в BotReply — TelegramBot берёт его из Update напрямую
+        assertThat(((BotReply.Edit) reply).messageId()).isEqualTo(13);
     }
 
     private CallbackQuery query(long chatId, int messageId, String data) {
