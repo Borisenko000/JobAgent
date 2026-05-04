@@ -51,8 +51,6 @@ public class VoiceTranscriber {
                         "Empty response from Whisper API (HTTP " + response.code() + ")");
             }
             return parseText(body.string());
-        } catch (IllegalStateException e) {
-            throw e;
         } catch (IOException e) {
             throw new IllegalStateException("Whisper transcription failed", e);
         }
@@ -69,9 +67,8 @@ public class VoiceTranscriber {
                 throw new IllegalStateException("No 'text' in Whisper response: " + json);
             }
             return textNode.asText();
-        } catch (IllegalStateException e) {
-            throw e;
         } catch (Exception e) {
+            if (e instanceof IllegalStateException ise) throw ise;
             throw new IllegalStateException("Failed to parse Whisper response: " + json, e);
         }
     }

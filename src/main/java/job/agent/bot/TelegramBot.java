@@ -128,8 +128,9 @@ public class TelegramBot extends TelegramLongPollingBot {
     private byte[] downloadVoiceBytes(String fileId) {
         try {
             File tgFile = execute(new GetFile(fileId));
-            InputStream stream = downloadFileAsStream(tgFile);
-            return stream.readAllBytes();
+            try (InputStream stream = downloadFileAsStream(tgFile)) {
+                return stream.readAllBytes();
+            }
         } catch (TelegramApiException | IOException e) {
             throw new RuntimeException("Не удалось загрузить голосовое сообщение", e);
         }

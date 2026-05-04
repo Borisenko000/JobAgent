@@ -42,8 +42,8 @@ public class CommandHandler {
     }
 
     public BotReply handle(String text) {
-        if (text == null) return new BotReply.Text(agent.chat(null));
-        String lower = text.toLowerCase();
+        if (text == null || text.isBlank()) return new BotReply.Text("Не могу обработать пустое сообщение.");
+        String lower = text.strip().toLowerCase();
 
         if (triggers.isContext(lower))   return new BotReply.ContextMenu();
         if (triggers.isStandup(lower))   return new BotReply.Text(agent.chat(standupService.buildPrompt()));

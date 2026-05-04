@@ -35,28 +35,28 @@ public class TriggerMatcher {
 
     public boolean isStandup(String lower) {
         return lower.contains("планёрк") || lower.contains("планерк")
-                || lower.strip().equals("/standup");
+                || lower.equals("/standup");
     }
 
     public boolean isContacts(String lower) {
-        return CONTACTS_PATTERN.matcher(lower).find() || lower.strip().equals("/contacts");
+        return CONTACTS_PATTERN.matcher(lower).find() || lower.equals("/contacts");
     }
 
     public boolean isTasks(String lower) {
-        return TASKS_PATTERN.matcher(lower).find() || lower.strip().equals("/tasks");
+        return TASKS_PATTERN.matcher(lower).find() || lower.equals("/tasks");
     }
 
     public boolean isTemporary(String lower) {
         return lower.contains("временный") || lower.contains("временной")
-                || lower.strip().equals("/temp");
+                || lower.equals("/temp");
     }
 
     public boolean isPermanent(String lower) {
         return lower.contains("бессрочный") || lower.contains("бессрочной")
-                || lower.contains("постоянный") || lower.strip().equals("/perm");
+                || lower.contains("постоянный") || lower.equals("/perm");
     }
 
     public boolean isTrash(String lower) {
-        return lower.contains("корзин") || lower.strip().equals("/trash");
+        return lower.contains("корзин") || lower.equals("/trash");
     }
 }
