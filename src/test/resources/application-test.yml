@@ -1,0 +1,21 @@
+spring:
+  datasource:
+    url: jdbc:sqlite:./target/test-jobagent.db
+  jpa:
+    hibernate:
+      ddl-auto: none
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    open-in-view: false
+  flyway:
+    enabled: true
+  autoconfigure:
+    exclude:
+      - org.telegram.telegrambots.starter.TelegramBotStarterAutoConfiguration
+
+bot:
+  token: test-token
+  username: test_bot
+  allowed-chat-id: "123456789"
+
+OPENAI_API_KEY: test-key
+DATA_DIR: ./target/test-data

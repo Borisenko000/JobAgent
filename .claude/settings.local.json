@@ -1,0 +1,18 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(mvn dependency:resolve -q)",
+      "Bash(mvn test *)",
+      "Bash(mvn dependency:unpack -Dartifact=dev.langchain4j:langchain4j-open-ai:0.36.0:jar -DoutputDirectory=target/lc4j-inspect -q)",
+      "Bash(jar tf *)",
+      "Bash(del \"C:\\\\Users\\\\Tazhi\\\\Desktop\\\\java-projects\\\\JobAgent\\\\src\\\\main\\\\java\\\\job\\\\agent\\\\bot\\\\MessageDispatcher.java\")",
+      "Bash(del \"C:\\\\Users\\\\Tazhi\\\\Desktop\\\\java-projects\\\\JobAgent\\\\src\\\\main\\\\java\\\\job\\\\agent\\\\bot\\\\CallbackRouter.java\")",
+      "Bash(del \"C:\\\\Users\\\\Tazhi\\\\Desktop\\\\java-projects\\\\JobAgent\\\\src\\\\main\\\\java\\\\job\\\\agent\\\\bot\\\\ContextMenuHandler.java\")",
+      "Bash(powershell -command \"Get-Content 'C:\\\\Users\\\\Tazhi\\\\.claude\\\\projects\\\\C--Users-Tazhi-Desktop-java-projects-JobAgent\\\\b0ee2ba4-5a79-49a3-938f-3b65988f18cc.jsonl' | Select-Object -Last 200 | Out-String\")",
+      "Bash(python3 -c \"import sys; [print\\(line[8:-1].replace\\('\\\\\\\\n', '\\\\n'\\).replace\\('\\\\\\\\\\\\\"', '\\\\\"'\\)[:500]\\) for line in sys.stdin]\")",
+      "Bash(mvn compile *)",
+      "Bash(mvn test-compile *)",
+      "Bash(xargs cat *)"
+    ]
+  }
+}

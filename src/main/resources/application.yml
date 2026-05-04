@@ -1,0 +1,18 @@
+spring:
+  application:
+    name: JobAgent
+  datasource:
+    url: jdbc:sqlite:${DATA_DIR}/jobagent.db
+    driver-class-name: org.sqlite.JDBC
+  jpa:
+    hibernate:
+      ddl-auto: none
+    database-platform: org.hibernate.community.dialect.SQLiteDialect
+    open-in-view: false
+  flyway:
+    enabled: true
+
+bot:
+  token: ${TELEGRAM_BOT_TOKEN}
+  username: ${TELEGRAM_BOT_USERNAME}
+  allowed-chat-id: ${TELEGRAM_CHAT_ID}
