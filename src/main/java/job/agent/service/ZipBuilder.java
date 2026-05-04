@@ -5,6 +5,7 @@ import org.springframework.stereotype.Service;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.LocalDate;
@@ -70,7 +71,7 @@ public class ZipBuilder {
                 + "3. context/*.md → DATA_DIR/*.md\n"
                 + "4. Перезапустить сервис\n";
         zip.putNextEntry(new ZipEntry("META.txt"));
-        zip.write(meta.getBytes());
+        zip.write(meta.getBytes(StandardCharsets.UTF_8));
         zip.closeEntry();
     }
 }

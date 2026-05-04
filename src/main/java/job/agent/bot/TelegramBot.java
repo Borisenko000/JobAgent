@@ -121,8 +121,9 @@ public class TelegramBot extends TelegramLongPollingBot {
     private String transcribeVoice(String fileId) {
         try {
             File tgFile = execute(new GetFile(fileId));
-            InputStream stream = downloadFileAsStream(tgFile);
-            return voiceTranscriber.transcribe(stream.readAllBytes());
+            try (InputStream stream = downloadFileAsStream(tgFile)) {
+                return voiceTranscriber.transcribe(stream.readAllBytes());
+            }
         } catch (Exception e) {
             throw new RuntimeException("Не удалось транскрибировать голосовое сообщение", e);
         }
