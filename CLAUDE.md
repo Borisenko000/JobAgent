@@ -18,13 +18,19 @@ mvn package -DskipTests      # сборка JAR
 
 ```
 src/main/java/job/agent/
-  bot/        — TelegramBot, ChatIdFilter, MessageDispatcher, ContextMenuHandler, CallbackRouter
+  bot/        — TelegramBot, ChatIdFilter, BackupSender
   agent/      — JobAgent (AiServices интерфейс), PromptLoader
-  service/    — ContextService, TaskService, ContactService, TrashService (данные + @Tool методы)
-                StandupService, TrashRotationService, BackupService, VoiceTranscriber
+  ai/         — VoiceTranscriber
+  handler/    — CommandHandler, CallbackHandler, MenuBuilder, TriggerMatcher,
+                VoiceMessageHandler, BotReply (sealed interface), CallbackData,
+                DocumentAttachment
+  service/    — ContextService, TaskService, ContactService, TrashService,
+                StandupService, TrashRotationService, SettingService, ZipBuilder
+  tools/      — ContextTools, TaskTools, ContactTools, TrashTools  (@Tool методы)
   memory/     — MarkdownReader, MarkdownWriter
   db/
-    entity/   — Task, TaskStatus, Contact, ContextLog, Setting
+    entity/   — Task, TaskStatus, Contact, ContextLog, Setting,
+                SqliteLocalDateTimeConverter
     repository/ — TaskRepository, ContactRepository, ContextLogRepository, SettingRepository
   config/     — BotConfig, AgentConfig, DatabaseConfig
 ```
@@ -70,18 +76,20 @@ src/main/java/job/agent/
 
 ## Telegram — команды и меню
 
-**Основная панель (только две команды):**
-- `/standup` — запустить планёрку
-- `/context` — открыть меню управления контекстом
+**Постоянная клавиатура (всегда видна под полем ввода):**
+```
+[📅 Планёрка]  [📁 Контекст]
+[👥 Контакты]  [✅ Задачи]
+```
+Кнопки распознаются через `TriggerMatcher` — то же что текстовые команды `/standup`, `/context`, etc.
 
-**`/context` → inline-клавиатура** (редактирует то же сообщение, не спамит чат):
+**`📁 Контекст` → inline-клавиатура** (редактирует то же сообщение, не спамит чат):
 ```
 [📝 Временный]  [📌 Бессрочный]
-[👥 Контакты]   [✅ Задачи]
-[🗑 Корзина]    [📦 Выгрузка]
+[📦 Выгрузка]   [🗑 Корзина]
 ```
 
-Каждая кнопка категории → `editMessageText` с содержимым + кнопка `[← Назад]`.
+Каждая кнопка → `editMessageText` с содержимым + кнопка `[← Назад]`.
 
 **`[🗑 Корзина]` → вложенное меню:**
 ```
@@ -95,10 +103,12 @@ src/main/java/job/agent/
 - Отправляет новый ZIP, сохраняет новый `message_id` в `settings`
 
 **Реализация:**
-- `ContextMenuHandler.java` — строит InlineKeyboardMarkup для каждого состояния меню
-- `CallbackRouter.java` — роутит `callbackQuery.data` на нужный обработчик
+- `MenuBuilder.java` — строит InlineKeyboardMarkup и ReplyKeyboardMarkup для всех состояний меню
+- `CallbackHandler.java` — роутит `callbackQuery.data` на нужный обработчик
+- `CommandHandler.java` — маршрутизирует текстовые сообщения через `TriggerMatcher`
+- `BotReply` — sealed interface: `Text`, `ContextMenu`, `Edit`, `WithDocument`
 
-## Бэкап (BackupService)
+## Бэкап (ZipBuilder + BackupSender)
 
 **Структура ZIP:**
 ```
@@ -154,21 +164,22 @@ flyway-core
 Только критичная бизнес-логика:
 - `ChatIdFilterTest` — фильтрация по chat_id
 - `MarkdownWriterTest` — запись с `[key:...]` тегом, корректная дата
-- Репозиторные интеграционные тесты — сохранить/прочитать из SQLite
+- `TaskRepositoryTest` — интеграционные тесты, сохранить/прочитать из SQLite
 - `TrashRotationServiceTest` — записи >6 мес → переезжают в trash.md
-- Статусные переходы задач (активна → заморожена → отменена)
-- Триггер планёрки (параметризованный тест с разными формами слова)
-- `CallbackRouterTest` — каждый `callbackQuery.data` → нужный обработчик
-- `BackupServiceTest` — ZIP содержит все ожидаемые файлы; старый message_id удаляется
+- `TaskServiceTest` — статусные переходы задач (активна → заморожена → отменена)
+- `TriggerMatcherTest` — параметризованные тесты всех триггеров (планёрка, контекст, задачи и т.д.)
+- `CallbackHandlerTest` — каждый `callbackQuery.data` → нужный обработчик
+- `ZipBuilderTest` — ZIP содержит все ожидаемые файлы
+- `BackupSenderTest` — старый message_id удаляется перед отправкой нового
 
 ## Текущая фаза разработки
 
-**Фаза 5 — Features (планёрка, команды, ротация)**
+**Фаза 6 — Deploy (VPS + systemd)**
 
 Все фазы:
-1. TG Bot — Telegram Bot (основа)
-2. AI Core (GPT-4o + Whisper)
-3. Data Layer (SQLite + Flyway + Markdown)
-4. Tools (@Tool методы)
-5. Features (планёрка, команды, ротация)
+1. TG Bot — Telegram Bot (основа) ✅
+2. AI Core (GPT-4o + Whisper) ✅
+3. Data Layer (SQLite + Flyway + Markdown) ✅
+4. Tools (@Tool методы) ✅
+5. Features (планёрка, команды, ротация) ✅
 6. Deploy (VPS + systemd)
